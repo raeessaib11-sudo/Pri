@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { captureInstallPromptEarly } from './hooks/usePWAInstall';
@@ -16,7 +17,9 @@ if (navigator.storage?.persist) {
     .catch(() => {});
 }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// The Android APK already serves every file from inside the app package,
+// so the offline service worker is only needed for the browser PWA.
+if ('serviceWorker' in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   });
