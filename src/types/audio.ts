@@ -5,6 +5,7 @@ export type LibraryView =
   | 'favorites'
   | 'online'
   | 'downloads'
+  | 'drive'
   | 'playlist'
   | 'settings';
 

@@ -5,6 +5,7 @@ import {
   FolderDown,
   FolderOpen,
   Globe,
+  HardDrive,
   Heart,
   HelpCircle,
   ListMusic,
@@ -61,6 +62,8 @@ import { MobilePlayerSheet } from './components/MobilePlayerSheet';
 import { TrackTable } from './components/TrackTable';
 import { PlaylistView } from './components/PlaylistView';
 import { OnlineMusicTab, type OnlineTrackCandidate } from './components/OnlineMusicTab';
+import { GoogleDriveTab } from './components/GoogleDriveTab';
+import type { DriveAudioFile } from './utils/googleDriveApi';
 import { SettingsPanel } from './components/SettingsPanel';
 import {
   PlayerWidget,
@@ -594,6 +597,83 @@ export default function App() {
     setImportBanner(`Downloaded "${savedTrack.title}" to Offline Downloaded.`);
   }, []);
 
+  const handleImportDriveAudio = useCallback(
+    async (driveFile: DriveAudioFile, blob: Blob, playNow: boolean) => {
+      const sourceUrl = `gdrive://${driveFile.id}`;
+      const existing = tracks.find((t) => t.sourceUrl === sourceUrl);
+      if (existing) {
+        if (playNow) {
+          engine.loadAndPlayTrack(existing.id, [existing.id, ...tracks.map((t) => t.id)], true);
+        } else {
+          setImportBanner(`"${existing.title}" is already saved in Offline Downloaded.`);
+        }
+        return;
+      }
+
+      const file = new File([blob], driveFile.name, {
+        type: driveFile.mimeType || blob.type || 'audio/mpeg',
+      });
+      const parsed = await parseAudioFileToTrack(file);
+      const savedTrack: Track = {
+        ...parsed,
+        title: parsed.title || driveFile.name.replace(/\.[^/.]+$/, ''),
+        album:
+          parsed.album && parsed.album !== 'Local Library'
+            ? parsed.album
+            : 'Google Drive',
+        source: 'downloaded',
+        sourceUrl,
+      };
+      await saveTrackWithBlob(savedTrack, blob);
+      setTracks((prev) => [savedTrack, ...prev]);
+      setImportBanner(`Saved "${savedTrack.title}" from Google Drive to Offline Downloaded.`);
+      if (playNow) {
+        setPendingDrivePlayId(savedTrack.id);
+      }
+    },
+    [engine, tracks]
+  );
+
+  const [pendingDrivePlayId, setPendingDrivePlayId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingDrivePlayId) return;
+    if (!tracks.some((t) => t.id === pendingDrivePlayId)) return;
+    engine.loadAndPlayTrack(
+      pendingDrivePlayId,
+      [pendingDrivePlayId, ...tracks.map((t) => t.id)],
+      true
+    );
+    setPendingDrivePlayId(null);
+  }, [pendingDrivePlayId, tracks, engine]);
+
+  const handleBuildBackupJson = useCallback(() => {
+    return JSON.stringify(
+      {
+        app: 'Raees Player',
+        exportedAt: new Date().toISOString(),
+        playlists,
+        favorites: tracks.filter((t) => t.favorite).map((t) => ({
+          id: t.id,
+          title: t.title,
+          artist: t.artist,
+          album: t.album,
+        })),
+        tracks: tracks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          artist: t.artist,
+          album: t.album,
+          genre: t.genre,
+          year: t.year,
+          source: t.source,
+          sourceUrl: t.sourceUrl,
+        })),
+      },
+      null,
+      2
+    );
+  }, [playlists, tracks]);
+
   const filteredAndSortedTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = tracks;
@@ -649,6 +729,7 @@ export default function App() {
     if (activeView === 'favorites') return 'Favorite';
     if (activeView === 'online') return 'Online Music';
     if (activeView === 'downloads') return 'Offline Downloaded';
+    if (activeView === 'drive') return 'Google Drive';
     if (activeView === 'settings') return 'Settings';
     if (activeView === 'playlist' && activePlaylist)
       return `Playlist / ${activePlaylist.name}`;
@@ -761,6 +842,26 @@ export default function App() {
             </span>
             <span className="font-mono tabular-nums text-[11px] text-[var(--rp-muted)]">
               {downloadedTracks.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('drive');
+              setMobileNavOpen(false);
+            }}
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
+              activeView === 'drive'
+                ? 'bg-[var(--rp-surface-2)] text-[var(--rp-text)]'
+                : 'text-[var(--rp-muted)] hover:text-[var(--rp-text)] hover:bg-[var(--rp-surface)]'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <HardDrive
+                className={`w-4 h-4 ${activeView === 'drive' ? 'text-[var(--rp-accent)]' : ''}`}
+              />
+              Google Drive
             </span>
           </button>
         </div>
@@ -966,6 +1067,7 @@ export default function App() {
                   { id: 'favorites', label: 'Favorite' },
                   { id: 'online', label: 'Online Music' },
                   { id: 'downloads', label: 'Offline Downloaded' },
+                  { id: 'drive', label: 'Google Drive' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1508,6 +1610,12 @@ export default function App() {
                 onDownloadMp3={handleDownloadOnlineMp3}
                 onOpenDownloadsTab={() => setActiveView('downloads')}
               />
+            ) : activeView === 'drive' ? (
+              <GoogleDriveTab
+                onImportDriveAudio={handleImportDriveAudio}
+                onBuildBackupJson={handleBuildBackupJson}
+                onStatusNotice={setImportBanner}
+              />
             ) : activeView === 'playlist' && activePlaylist ? (
               <PlaylistView
                 playlist={activePlaylist}
@@ -1949,7 +2057,7 @@ export default function App() {
           </div>
         )}
 
-        <nav className="pointer-events-auto grid grid-cols-4 h-13 items-center bg-[var(--rp-header)]/95 backdrop-blur-xl border-t border-[var(--rp-border)]">
+        <nav className="pointer-events-auto grid grid-cols-5 h-13 items-center bg-[var(--rp-header)]/95 backdrop-blur-xl border-t border-[var(--rp-border)]">
           <button
             type="button"
             onClick={() => setActiveView('tracks')}
@@ -1958,7 +2066,7 @@ export default function App() {
             }`}
           >
             <Music className="w-5 h-5" />
-            <span className="text-[10px] font-medium">All Songs</span>
+            <span className="text-[10px] font-medium">Songs</span>
           </button>
 
           <button
@@ -1992,6 +2100,17 @@ export default function App() {
           >
             <FolderDown className="w-5 h-5" />
             <span className="text-[10px] font-medium">Offline</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveView('drive')}
+            className={`h-full flex flex-col items-center justify-center gap-0.5 ${
+              activeView === 'drive' ? 'text-[var(--rp-accent)]' : 'text-[var(--rp-muted)]'
+            }`}
+          >
+            <HardDrive className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Drive</span>
           </button>
         </nav>
       </div>
