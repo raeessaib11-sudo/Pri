@@ -22,8 +22,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def keystorePropsFile = rootProject.file('keystore.properties')
+    def keystoreProps = new Properties()
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    }
+    def signingValue = { String key, String envName ->
+        keystoreProps.getProperty(key) ?: System.getenv(envName)
+    }
+    def releaseStoreFile = signingValue('storeFile', 'ANDROID_KEYSTORE_PATH')
+
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue('storePassword', 'ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = signingValue('keyAlias', 'ANDROID_KEY_ALIAS')
+                keyPassword = signingValue('keyPassword', 'ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseStoreFile) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
