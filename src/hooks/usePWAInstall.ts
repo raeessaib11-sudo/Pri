@@ -5,26 +5,49 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+let earlyInstallPrompt: BeforeInstallPromptEvent | null = null;
+let earlyCaptureRegistered = false;
+
+export function captureInstallPromptEarly() {
+  if (earlyCaptureRegistered || typeof window === 'undefined') return;
+  earlyCaptureRegistered = true;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    earlyInstallPrompt = e as BeforeInstallPromptEvent;
+  });
+  window.addEventListener('appinstalled', () => {
+    earlyInstallPrompt = null;
+  });
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)');
     const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
+      standaloneQuery.matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
 
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
+    if (earlyInstallPrompt) {
+      setDeferredPrompt(earlyInstallPrompt);
+    }
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
+      earlyInstallPrompt = e as BeforeInstallPromptEvent;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
+      earlyInstallPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
     };
@@ -40,8 +63,11 @@ export function usePWAInstall() {
 
   const install = async () => {
     if (!deferredPrompt) return false;
+    // A prompt event can only be used once, regardless of outcome.
+    earlyInstallPrompt = null;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
     if (outcome === 'accepted') {
       setIsInstalled(true);
       setDeferredPrompt(null);
