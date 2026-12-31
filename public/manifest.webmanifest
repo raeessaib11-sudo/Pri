@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "Raees Player",
+  "short_name": "Raees Player",
+  "description": "Offline and online music player for Pixel & Android with All Songs, Favorites, 31-band Equalizer, High-Gain Amp, Cast & AirPlay, Sort Order, and Offline Downloads.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0D0D0F",
+  "background_color": "#0D0D0F",
+  "categories": ["music", "audio", "entertainment"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

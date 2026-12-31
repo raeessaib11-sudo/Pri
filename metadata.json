@@ -1,0 +1,6 @@
+{
+  "name": "Vespera",
+  "description": "Offline studio audio player with local IndexedDB library, 10-band equalizer, waveform scrubbing, and playlist management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

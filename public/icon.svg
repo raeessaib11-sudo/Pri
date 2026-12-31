@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="iosMusicBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FA243C" />
+      <stop offset="100%" stop-color="#FC5C7D" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#iosMusicBg)" />
+  <path
+    d="M346 132L204 166C194 168.4 187 177.3 187 187.5V326.8C178.4 321.9 167.8 319.6 156.4 321.2C134.9 324.2 118.4 340.6 118.4 359.2C118.4 379.5 137.4 395.4 160.3 394C181.6 392.7 199 376.5 203 356.8V232.5L331 201.8V296.8C322.4 291.9 311.8 289.6 300.4 291.2C278.9 294.2 262.4 310.6 262.4 329.2C262.4 349.5 281.4 365.4 304.3 364C325.6 362.7 343 346.5 347 326.8V148.5C347 138.2 355.9 129.6 346 132Z"
+    fill="#FFFFFF"
+  />
+</svg>
